@@ -2,7 +2,7 @@
 
 import { FormEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { DEPOSIT_TIERS, MINIMUM_DEPOSIT } from '@/lib/deposit-tiers';
+import { MINIMUM_DEPOSIT } from '@/lib/deposit-tiers';
 
 type Step = 'details' | 'pick' | 'scratch' | 'result';
 type PrizeTier = 'gold' | 'silver' | 'bronze';
@@ -327,16 +327,6 @@ export default function Home() {
           <p className="intro">{testMode
             ? 'Use sample details and a test deposit amount. Pick a card and scratch to check your result.'
             : 'Deposit at least R50 and show your deposit confirmation to a promoter. Then pick a card and scratch to reveal your tier.'}</p>
-          {step === 'details' && (
-            <dl className="deposit-tiers" aria-label="Deposit tiers">
-              {DEPOSIT_TIERS.map(({ tier, range, outcome }) => (
-                <div className={`tier-${tier}`} key={tier}>
-                  <dt>{tier}</dt>
-                  <dd>{range}{tier === 'gold' && <small>{outcome}</small>}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
           <Progress current={step} />
         </div>
 
