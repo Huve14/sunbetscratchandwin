@@ -17,6 +17,8 @@ const STEPS: { id: Step; label: string }[] = [
 
 type CampaignConfig = {
   open: boolean;
+  activationId: string | null;
+  endsAt: string | null;
   testMode?: boolean;
   venues: string[];
   rulesUrl: string | null;
@@ -28,7 +30,6 @@ const EMPTY_FORM = {
   lastName: '',
   mobile: '',
   email: '',
-  store: '',
   depositAmount: '',
   consent: false,
 };
@@ -159,6 +160,9 @@ export default function Home() {
   const [step, setStep] = useState<Step>('details');
   const [campaign, setCampaign] = useState<CampaignConfig | null>(null);
   const [campaignError, setCampaignError] = useState(false);
+  const [kioskVenue, setKioskVenue] = useState('');
+  const [venueError, setVenueError] = useState('');
+  const venueKey = campaign?.activationId ? `sunbet-kiosk-venue:${campaign.activationId}` : null;
   const entryRequest = useRef<{ details: string; id: string } | null>(null);
 
   useEffect(() => {
@@ -166,7 +170,16 @@ export default function Home() {
     fetch('/api/config', { signal: controller.signal, cache: 'no-store' })
       .then(async (response) => {
         if (!response.ok) throw new Error('Campaign settings unavailable');
-        setCampaign(await response.json() as CampaignConfig);
+        const config = await response.json() as CampaignConfig;
+        if (config.open && config.activationId) {
+          try {
+            const savedVenue = window.localStorage.getItem(`sunbet-kiosk-venue:${config.activationId}`);
+            if (savedVenue && config.venues.includes(savedVenue)) setKioskVenue(savedVenue);
+          } catch {
+            setVenueError('Site storage is unavailable. Ask the promoter to check this kiosk.');
+          }
+        }
+        setCampaign(config);
       })
       .catch(() => {
         if (!controller.signal.aborted) setCampaignError(true);
@@ -204,10 +217,39 @@ export default function Home() {
     };
   }, [step, reset]);
 
+  useEffect(() => {
+    if (!campaign?.open || !venueKey) return;
+    function syncVenue(event: StorageEvent) {
+      if (event.key === venueKey && event.newValue && campaign?.venues.includes(event.newValue)) {
+        setKioskVenue(event.newValue);
+      }
+    }
+    window.addEventListener('storage', syncVenue);
+    return () => window.removeEventListener('storage', syncVenue);
+  }, [campaign, venueKey]);
+
+  function selectVenue(venue: string) {
+    if (!venueKey || kioskVenue || !campaign?.open || !campaign.venues.includes(venue)) return;
+    try {
+      const savedVenue = window.localStorage.getItem(venueKey);
+      const selected = savedVenue && campaign.venues.includes(savedVenue) ? savedVenue : venue;
+      window.localStorage.setItem(venueKey, selected);
+      setKioskVenue(selected);
+      setVenueError('');
+    } catch {
+      setVenueError('This kiosk could not save the venue. Ask the promoter to check site storage.');
+    }
+  }
+
   async function submitEntry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !campaign?.open) return;
-    const details = JSON.stringify(form);
+    if (busy || !campaign?.open || !kioskVenue) return;
+    if (campaign.endsAt && Date.parse(campaign.endsAt) <= Date.now()) {
+      setError('This campaign is currently closed.');
+      return;
+    }
+    const entry = { ...form, store: kioskVenue };
+    const details = JSON.stringify(entry);
     if (!entryRequest.current || entryRequest.current.details !== details) {
       entryRequest.current = { details, id: crypto.randomUUID() };
     }
@@ -217,7 +259,7 @@ export default function Home() {
       const response = await fetch('/api/entries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, requestId: entryRequest.current.id }),
+        body: JSON.stringify({ ...entry, requestId: entryRequest.current.id }),
       });
       const data = await response.json() as { playId?: string; error?: string };
       if (!response.ok || !data.playId) throw new Error(data.error || 'Please check the entry and try again.');
@@ -310,12 +352,23 @@ export default function Home() {
                 <label>MOBILE NUMBER<input required value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} inputMode="tel" placeholder="082 123 4567" autoComplete="tel" /></label>
                 <label><span className="field-label">EMAIL <small>(OPTIONAL)</small></span><input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} type="email" placeholder="you@example.com" autoComplete="email" /></label>
                 <label className="wide">DEPOSIT AMOUNT (R)<input required type="number" min={MINIMUM_DEPOSIT} step="0.01" value={form.depositAmount} onChange={(e) => setForm({ ...form, depositAmount: e.target.value })} inputMode="decimal" placeholder="50.00" /></label>
-                <label className="wide">VENUE<select required value={form.store} onChange={(e) => setForm({ ...form, store: e.target.value })}><option value="">Choose the Sunbet venue</option>{campaign?.venues.map((store) => <option key={store}>{store}</option>)}</select></label>
-                <label className="consent wide"><input required type="checkbox" checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })} /> <span>{testMode ? 'I agree to save these sample details as a kiosk test entry.' : <>I agree to the {campaign?.rulesUrl ? <a href={campaign.rulesUrl} target="_blank" rel="noreferrer">competition rules</a> : 'competition rules'} and consent to Sunbet using my details for this promotion. {campaign?.privacyUrl && <a href={campaign.privacyUrl} target="_blank" rel="noreferrer">Privacy notice</a>}</>}</span></label>
+                <label className="wide">VENUE
+                  {kioskVenue ? <input readOnly value={kioskVenue} /> : (
+                    <>
+                      <select required disabled={!campaign?.open || !venueKey} value="" onChange={(e) => selectVenue(e.target.value)}>
+                        <option value="">Choose the Sunbet venue</option>
+                        {campaign?.venues.map((venue) => <option key={venue}>{venue}</option>)}
+                      </select>
+                      {campaign?.open && <small>Choose once for this kiosk. The venue stays set until the activation ends.</small>}
+                    </>
+                  )}
+                </label>
+                {venueError && <p className="form-error wide" role="alert">{venueError}</p>}
+                <label className="consent wide"><input required type="checkbox" checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })} /> <span>{testMode ? 'I agree to save these sample details as a kiosk test entry.' : <>{campaign?.rulesUrl && <>I agree to the <a href={campaign.rulesUrl} target="_blank" rel="noreferrer">competition rules</a>. </>}I consent to Sunbet using my details for this promotion. {campaign?.privacyUrl && <a href={campaign.privacyUrl} target="_blank" rel="noreferrer">Privacy notice</a>}</>}</span></label>
                 {campaignError && <p className="form-error wide" role="alert">Campaign settings are unavailable. Refresh or ask the promoter for help.</p>}
                 {!campaignError && !campaign?.open && <p className="campaign-status wide" role="status">{campaign ? 'This campaign is currently closed.' : 'Checking campaign availability…'}</p>}
                 {error && <p className="form-error wide" role="alert">{error}</p>}
-                <button className="primary-button wide" disabled={busy || !campaign?.open} type="submit">{busy ? 'SAVING YOUR ENTRY…' : 'CONTINUE TO THE CARDS'} <span>→</span></button>
+                <button className="primary-button wide" disabled={busy || !campaign?.open || !kioskVenue} type="submit">{busy ? 'SAVING YOUR ENTRY…' : 'CONTINUE TO THE CARDS'} <span>→</span></button>
               </form>
             </>
           )}

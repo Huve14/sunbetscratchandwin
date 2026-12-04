@@ -18,7 +18,7 @@ Configure `SUNBET_ADMIN_PASSWORD_HASH` as the SHA-256 hex digest of a unique adm
 
 ## Campaign setup
 
-The campaign starts in draft. Supply approved venues, start and end timestamps, consent version, and HTTPS URLs for the competition rules and privacy notice in `sunbet_scratch.campaign()`. Set the status to `active` once these details are confirmed.
+The campaign starts in draft. Supply approved venues, start and end timestamps, consent version, and the HTTPS privacy-notice URL in `sunbet_scratch.campaign()`. Set `rulesUrl` when campaign-specific rules are available. Set the status to `active` once these details are confirmed. The first venue selected is saved in that kiosk's browser for the activation and reused for each entry.
 
 The promoter verifies each customer's deposit in person. PostgreSQL assigns Bronze for R50–R150.99, Silver for R151–R999.99, and Gold from R1,000. Gold is a Money Machine entry. Every card reveals the same outcome for a given deposit. Entry, selection, reveal and claim timestamps are recorded on the same row. A retry of the same submission returns the original play.
 
