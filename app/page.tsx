@@ -17,6 +17,7 @@ const STEPS: { id: Step; label: string }[] = [
 
 type CampaignConfig = {
   open: boolean;
+  testMode?: boolean;
   venues: string[];
   rulesUrl: string | null;
   privacyUrl: string | null;
@@ -268,19 +269,22 @@ export default function Home() {
   }
 
   const currentStep = STEPS.findIndex((item) => item.id === step) + 1;
+  const testMode = campaign?.testMode === true;
 
   return (
     <main className={`kiosk-shell state-${step}`}>
       <header className="topbar">
         <Image className="brand-logo" src="/sunbet-logo.svg" alt="Sunbet" width={124} height={64} priority />
-        <div className="campaign-lockup"><span className="campaign-dot" /> SCRATCH &amp; WIN</div>
+        <div className={`campaign-lockup${testMode ? ' kiosk-test-label' : ''}`}><span className="campaign-dot" /> {testMode ? 'KIOSK TEST MODE' : 'SCRATCH & WIN'}</div>
       </header>
       <div className="brand-stripe" aria-hidden="true" />
 
       <section className="experience-grid">
         <div className="copy-column">
           <h1>SCRATCH.<br />REVEAL.<br /><em>WIN.</em></h1>
-          <p className="intro">Deposit at least R50 and show your deposit confirmation to a promoter. Then pick a card and scratch to reveal your tier.</p>
+          <p className="intro">{testMode
+            ? 'Use sample details and a test deposit amount. Pick a card and scratch to check your result.'
+            : 'Deposit at least R50 and show your deposit confirmation to a promoter. Then pick a card and scratch to reveal your tier.'}</p>
           {step === 'details' && (
             <dl className="deposit-tiers" aria-label="Deposit tiers">
               {DEPOSIT_TIERS.map(({ tier, range, outcome }) => (
@@ -307,7 +311,7 @@ export default function Home() {
                 <label><span className="field-label">EMAIL <small>(OPTIONAL)</small></span><input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} type="email" placeholder="you@example.com" autoComplete="email" /></label>
                 <label className="wide">DEPOSIT AMOUNT (R)<input required type="number" min={MINIMUM_DEPOSIT} step="0.01" value={form.depositAmount} onChange={(e) => setForm({ ...form, depositAmount: e.target.value })} inputMode="decimal" placeholder="50.00" /></label>
                 <label className="wide">VENUE<select required value={form.store} onChange={(e) => setForm({ ...form, store: e.target.value })}><option value="">Choose the Sunbet venue</option>{campaign?.venues.map((store) => <option key={store}>{store}</option>)}</select></label>
-                <label className="consent wide"><input required type="checkbox" checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })} /> <span>I agree to the {campaign?.rulesUrl ? <a href={campaign.rulesUrl} target="_blank" rel="noreferrer">competition rules</a> : 'competition rules'} and consent to Sunbet using my details for this promotion. {campaign?.privacyUrl && <a href={campaign.privacyUrl} target="_blank" rel="noreferrer">Privacy notice</a>}</span></label>
+                <label className="consent wide"><input required type="checkbox" checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })} /> <span>{testMode ? 'I agree to save these sample details as a kiosk test entry.' : <>I agree to the {campaign?.rulesUrl ? <a href={campaign.rulesUrl} target="_blank" rel="noreferrer">competition rules</a> : 'competition rules'} and consent to Sunbet using my details for this promotion. {campaign?.privacyUrl && <a href={campaign.privacyUrl} target="_blank" rel="noreferrer">Privacy notice</a>}</>}</span></label>
                 {campaignError && <p className="form-error wide" role="alert">Campaign settings are unavailable. Refresh or ask the promoter for help.</p>}
                 {!campaignError && !campaign?.open && <p className="campaign-status wide" role="status">{campaign ? 'This campaign is currently closed.' : 'Checking campaign availability…'}</p>}
                 {error && <p className="form-error wide" role="alert">{error}</p>}
@@ -350,7 +354,7 @@ export default function Home() {
               <p>STEP 4 OF 4 · REVEALED</p>
               <h2>{prize.isWinner ? 'YOU QUALIFIED!' : 'THANKS FOR PLAYING'}</h2>
               <div className="result-prize"><b className="tier-badge">{prize.tier} tier</b><span>{prize.isWinner ? 'YOU UNLOCKED' : 'YOUR RESULT'}</span><strong>{prize.name}</strong><p>{prize.description}</p></div>
-              {prize.isWinner && <div className="claim-ticket"><span>SHOW THIS TO THE PROMOTER</span><b>{prize.claimCode}</b><small>Keep this screen open so the promoter can record your result.</small></div>}
+              {prize.isWinner && <div className="claim-ticket"><span>{testMode ? 'TEST CLAIM CODE' : 'SHOW THIS TO THE PROMOTER'}</span><b>{prize.claimCode}</b><small>{testMode ? 'This code is for testing only.' : 'Keep this screen open so the promoter can record your result.'}</small></div>}
               {!prize.isWinner && <p className="result-reference">Play reference: {prize.claimCode}</p>}
               <div className="result-actions">
                 <button className="primary-button next-customer" onClick={reset} type="button">NEXT CUSTOMER <span>→</span></button>
