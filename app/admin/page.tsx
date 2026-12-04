@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { DEPOSIT_TIERS } from '@/lib/deposit-tiers';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import type { AdminDashboardData, AdminEntry } from '@/lib/admin-types';
 
@@ -17,7 +18,7 @@ const dateTime = new Intl.DateTimeFormat('en-ZA', {
 const dashboardViews = [
   { id: 'overview', number: '01', label: 'Overview' },
   { id: 'traffic', number: '02', label: 'Foot traffic' },
-  { id: 'inventory', number: '03', label: 'Prize inventory' },
+  { id: 'inventory', number: '03', label: 'Deposit tiers' },
   { id: 'stores', number: '04', label: 'Store performance' },
   { id: 'entries', number: '05', label: 'Entries' },
 ] as const;
@@ -147,8 +148,6 @@ export default function AdminPage() {
   }
 
   const maxDaily = Math.max(1, ...data.dailyEntries.map((day) => day.entries));
-  const totalInventory = data.prizeTiers.reduce((sum, prize) => sum + prize.totalQuantity, 0);
-  const remainingInventory = data.prizeTiers.reduce((sum, prize) => sum + prize.remainingQuantity, 0);
   const trafficStores = data.footTraffic || [];
   const selectedTrafficStore = trafficStores.find((store) => store.name === trafficStoreFilter);
   const trafficDays = selectedTrafficStore?.dailyEntries || data.dailyEntries;
@@ -171,7 +170,7 @@ export default function AdminPage() {
 
       <div className="admin-content">
         <header className="admin-topbar">
-          <div><p className="admin-kicker">Sunbet · IN-STORE PROMOTION</p><h1>{data.campaign.name}</h1><span>Campaign performance and prize control</span></div>
+          <div><p className="admin-kicker">Sunbet · IN-STORE PROMOTION</p><h1>{data.campaign.name}</h1><span>Campaign performance and deposit tiers</span></div>
           <div className="admin-actions"><button className="refresh-button" onClick={() => void loadDashboard()} disabled={loading} type="button">{loading ? 'REFRESHING…' : '↻ REFRESH'}</button><a className="export-button" href="/api/admin/export">EXPORT CSV ↓</a><button className="logout-button" onClick={logout} type="button">LOG OUT</button></div>
         </header>
 
@@ -186,7 +185,7 @@ export default function AdminPage() {
           <div className="metric-grid">
             <MetricCard label="TOTAL ENTRIES" value={number.format(data.summary.totalEntries)} detail={`${number.format(data.summary.entriesToday)} entered today`} accent="red" />
             <MetricCard label="UNIQUE CUSTOMERS" value={number.format(data.summary.uniqueCustomers)} detail={`${number.format(data.summary.revealed)} prizes revealed`} />
-            <MetricCard label="PURCHASE VALUE" value={money.format(data.summary.purchaseValue)} detail={`${money.format(data.summary.averagePurchase)} average spend`} />
+            <MetricCard label="DEPOSIT VALUE" value={money.format(data.summary.purchaseValue)} detail={`${money.format(data.summary.averagePurchase)} average deposit`} />
             <MetricCard label="PRIZES CLAIMED" value={number.format(data.summary.claimed)} detail={`${data.summary.claimRate}% of revealed prizes`} accent="green" />
           </div>
           <div className="overview-grid">
@@ -232,18 +231,23 @@ export default function AdminPage() {
             </article>
           </div>
           <article className="admin-panel table-panel traffic-table-panel">
-            <table className="traffic-table"><thead><tr><th>STORE</th><th>TOTAL VISITS</th><th>TODAY</th><th>LAST 7 DAYS</th><th>TRAFFIC SHARE</th><th>AVG. PURCHASE</th><th>PURCHASE VALUE</th></tr></thead><tbody>{trafficStores.map((store, index) => <tr key={store.name}><td><i>0{index + 1}</i><b>{store.name}</b></td><td><strong>{number.format(store.totalEntries)}</strong></td><td>{number.format(store.entriesToday)}</td><td>{number.format(store.entriesLast7Days)}</td><td><span className="traffic-share-pill">{store.trafficShare}%</span></td><td>{money.format(store.averagePurchase)}</td><td>{money.format(store.purchaseValue)}</td></tr>)}</tbody></table>
+            <table className="traffic-table"><thead><tr><th>STORE</th><th>TOTAL VISITS</th><th>TODAY</th><th>LAST 7 DAYS</th><th>TRAFFIC SHARE</th><th>AVG. DEPOSIT</th><th>DEPOSIT VALUE</th></tr></thead><tbody>{trafficStores.map((store, index) => <tr key={store.name}><td><i>0{index + 1}</i><b>{store.name}</b></td><td><strong>{number.format(store.totalEntries)}</strong></td><td>{number.format(store.entriesToday)}</td><td>{number.format(store.entriesLast7Days)}</td><td><span className="traffic-share-pill">{store.trafficShare}%</span></td><td>{money.format(store.averagePurchase)}</td><td>{money.format(store.purchaseValue)}</td></tr>)}</tbody></table>
             {!trafficStores.length && <div className="empty-traffic">No captured visits are available yet.</div>}
           </article>
         </section>}
 
         {activeView === 'inventory' && <section className="admin-section" id="inventory">
-          <div className="section-heading"><div><p>03 / PRIZE CONTROL</p><h2>INVENTORY &amp; WEEKEND LIMITS</h2></div><span>{number.format(remainingInventory)} of {number.format(totalInventory)} prizes remaining</span></div>
+          <div className="section-heading"><div><p>03 / RESULTS</p><h2>DEPOSIT TIERS</h2></div></div>
           <div className="inventory-grid">
-            {data.prizeTiers.map((prize) => {
-              const totalPercent = prize.totalQuantity ? prize.awardedQuantity / prize.totalQuantity * 100 : 0;
-              const weekendPercent = prize.weekendLimit ? prize.weekendAwarded / prize.weekendLimit * 100 : 0;
-              return <article className={`inventory-card tier-${prize.tier}`} key={prize.prizeCode}><div className="inventory-head"><span>{prize.tier} tier</span><b>{number.format(prize.remainingQuantity)} LEFT</b></div><h3>{prize.name}</h3><div className="inventory-stat"><span>Campaign awarded</span><b>{prize.awardedQuantity} / {prize.totalQuantity}</b></div><div className="progress-track"><i style={{ width: `${Math.min(100, totalPercent)}%` }} /></div><div className="inventory-stat weekend"><span>This weekend</span><b>{prize.weekendAwarded} / {prize.weekendLimit}</b></div><div className="progress-track weekend-track"><i style={{ width: `${Math.min(100, weekendPercent)}%` }} /></div></article>;
+            {DEPOSIT_TIERS.map(({ tier, range, outcome }) => {
+              const awarded = data.prizeTiers.find((result) => result.tier === tier)?.awardedQuantity ?? 0;
+              return (
+                <article className={`inventory-card tier-${tier}`} key={tier}>
+                  <div className="inventory-head"><span>{tier} tier</span><b>{range}</b></div>
+                  <h3>{outcome}</h3>
+                  <div className="inventory-stat"><span>Cards assigned</span><b>{number.format(awarded)}</b></div>
+                </article>
+              );
             })}
           </div>
         </section>}
@@ -251,7 +255,7 @@ export default function AdminPage() {
         {activeView === 'stores' && <section className="admin-section" id="stores">
           <div className="section-heading"><div><p>04 / LOCATIONS</p><h2>STORE PERFORMANCE</h2></div><span>{data.stores.filter((store) => store.active).length} participating stores</span></div>
           <article className="admin-panel table-panel">
-            <table className="store-table"><thead><tr><th>STORE</th><th>ENTRIES</th><th>PURCHASE VALUE</th><th>GOLD</th><th>SILVER</th><th>BRONZE</th><th>STATUS</th></tr></thead><tbody>{data.stores.map((store, index) => <tr key={store.name}><td><i>0{index + 1}</i><b>{store.name}</b></td><td>{number.format(store.entries)}</td><td>{money.format(store.purchaseValue)}</td><td><span className="tier-dot gold" />{store.gold}</td><td><span className="tier-dot silver" />{store.silver}</td><td><span className="tier-dot bronze" />{store.bronze}</td><td><span className={store.active ? 'store-live' : 'store-off'}>{store.active ? 'LIVE' : 'INACTIVE'}</span></td></tr>)}</tbody></table>
+            <table className="store-table"><thead><tr><th>STORE</th><th>ENTRIES</th><th>DEPOSIT VALUE</th><th>GOLD</th><th>SILVER</th><th>BRONZE</th><th>STATUS</th></tr></thead><tbody>{data.stores.map((store, index) => <tr key={store.name}><td><i>0{index + 1}</i><b>{store.name}</b></td><td>{number.format(store.entries)}</td><td>{money.format(store.purchaseValue)}</td><td><span className="tier-dot gold" />{store.gold}</td><td><span className="tier-dot silver" />{store.silver}</td><td><span className="tier-dot bronze" />{store.bronze}</td><td><span className={store.active ? 'store-live' : 'store-off'}>{store.active ? 'LIVE' : 'INACTIVE'}</span></td></tr>)}</tbody></table>
           </article>
         </section>}
 
@@ -259,7 +263,7 @@ export default function AdminPage() {
           <div className="section-heading"><div><p>05 / CUSTOMER REGISTER</p><h2>RECENT ENTRIES &amp; WINNERS</h2></div><span>Showing {filteredEntries.length} of {data.recentEntries.length} recent entries</span></div>
           <div className="entry-tools"><label><span>SEARCH</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, mobile or claim code" /></label><label><span>STORE</span><select value={storeFilter} onChange={(event) => setStoreFilter(event.target.value)}><option value="all">All stores</option>{data.stores.map((store) => <option key={store.name}>{store.name}</option>)}</select></label><label><span>TIER</span><select value={tierFilter} onChange={(event) => setTierFilter(event.target.value)}><option value="all">All tiers</option><option value="gold">Gold</option><option value="silver">Silver</option><option value="bronze">Bronze</option></select></label></div>
           <article className="admin-panel table-panel entry-table-wrap">
-            <table className="entry-table"><thead><tr><th>CUSTOMER</th><th>CONTACT</th><th>STORE</th><th>PURCHASE</th><th>PRIZE</th><th>CLAIM CODE</th><th>STATUS</th><th>ENTERED</th></tr></thead><tbody>{filteredEntries.map((entry) => <tr key={entry.id}><td><b>{entry.firstName} {entry.lastName}</b></td><td><span>{entry.mobile}</span><small>{entry.email || 'No email'}</small></td><td>{entry.store}</td><td>{money.format(entry.purchaseAmount)}</td><td><span className={`entry-tier tier-${entry.prizeTier || 'pending'}`}>{entry.prizeTier || 'PENDING'}</span><small>{entry.prizeName || 'Card not selected'}</small></td><td><code>{entry.claimCode}</code></td><td><span className={`entry-status status-${entry.status}`}>{statusLabel(entry)}</span></td><td>{dateTime.format(new Date(entry.createdAt))}</td></tr>)}</tbody></table>
+            <table className="entry-table"><thead><tr><th>CUSTOMER</th><th>CONTACT</th><th>STORE</th><th>DEPOSIT</th><th>RESULT</th><th>CLAIM CODE</th><th>STATUS</th><th>ENTERED</th></tr></thead><tbody>{filteredEntries.map((entry) => <tr key={entry.id}><td><b>{entry.firstName} {entry.lastName}</b></td><td><span>{entry.mobile}</span><small>{entry.email || 'No email'}</small></td><td>{entry.store}</td><td>{money.format(entry.purchaseAmount)}</td><td><span className={`entry-tier tier-${entry.prizeTier || 'pending'}`}>{entry.prizeTier || 'PENDING'}</span><small>{entry.prizeName || 'Card not selected'}</small></td><td><code>{entry.claimCode}</code></td><td><span className={`entry-status status-${entry.status}`}>{statusLabel(entry)}</span></td><td>{dateTime.format(new Date(entry.createdAt))}</td></tr>)}</tbody></table>
             {!filteredEntries.length && <div className="empty-entries">No entries match the selected filters.</div>}
           </article>
           <p className="privacy-note"><span>●</span> Customer information is restricted to authorised campaign staff. Use the CSV export only for approved campaign reporting.</p>

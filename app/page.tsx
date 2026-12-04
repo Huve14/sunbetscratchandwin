@@ -2,6 +2,7 @@
 
 import { FormEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import { DEPOSIT_TIERS, MINIMUM_DEPOSIT } from '@/lib/deposit-tiers';
 
 type Step = 'details' | 'pick' | 'scratch' | 'result';
 type PrizeTier = 'gold' | 'silver' | 'bronze';
@@ -11,7 +12,7 @@ const STEPS: { id: Step; label: string }[] = [
   { id: 'details', label: 'DETAILS' },
   { id: 'pick', label: 'PICK' },
   { id: 'scratch', label: 'SCRATCH' },
-  { id: 'result', label: 'WIN' },
+  { id: 'result', label: 'RESULT' },
 ];
 
 type CampaignConfig = {
@@ -27,7 +28,7 @@ const EMPTY_FORM = {
   mobile: '',
   email: '',
   store: '',
-  purchaseAmount: '',
+  depositAmount: '',
   consent: false,
 };
 
@@ -136,7 +137,7 @@ function ScratchSurface({ prize, onReveal }: { prize: Prize | null; onReveal: ()
     <div className={`scratch-surface tier-${prize?.tier ?? 'hidden'} ${prize ? 'revealed' : ''}`}>
       <div className="prize-under" aria-live="polite">
         {prize && <b className="tier-badge">{prize.tier} tier</b>}
-        <span>{prize?.isWinner ? 'YOU SCORED!' : prize ? 'THANKS FOR PLAYING' : 'KEEP GOING…'}</span>
+        <span>{prize?.isWinner ? 'YOU QUALIFIED!' : prize ? 'THANKS FOR PLAYING' : 'KEEP GOING…'}</span>
         <strong>{prize?.name ?? 'YOUR REVEAL IS UNDER HERE'}</strong>
         <p>{prize?.description ?? 'Scratch away the silver to see what is waiting.'}</p>
       </div>
@@ -279,7 +280,17 @@ export default function Home() {
       <section className="experience-grid">
         <div className="copy-column">
           <h1>SCRATCH.<br />REVEAL.<br /><em>WIN.</em></h1>
-          <p className="intro">Show your receipt to a promoter, enter your details, then choose one of three cards to reveal your prize.</p>
+          <p className="intro">Deposit at least R50 and show your deposit confirmation to a promoter. Then pick a card and scratch to reveal your tier.</p>
+          {step === 'details' && (
+            <dl className="deposit-tiers" aria-label="Deposit tiers">
+              {DEPOSIT_TIERS.map(({ tier, range, outcome }) => (
+                <div className={`tier-${tier}`} key={tier}>
+                  <dt>{tier}</dt>
+                  <dd>{range}{tier === 'gold' && <small>{outcome}</small>}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           <Progress current={step} />
         </div>
 
@@ -294,7 +305,7 @@ export default function Home() {
                 <label>LAST NAME<input required value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} placeholder="e.g. Mokoena" autoComplete="family-name" /></label>
                 <label>MOBILE NUMBER<input required value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} inputMode="tel" placeholder="082 123 4567" autoComplete="tel" /></label>
                 <label><span className="field-label">EMAIL <small>(OPTIONAL)</small></span><input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} type="email" placeholder="you@example.com" autoComplete="email" /></label>
-                <label className="wide">PURCHASE AMOUNT<input required value={form.purchaseAmount} onChange={(e) => setForm({ ...form, purchaseAmount: e.target.value })} inputMode="decimal" placeholder="R 0.00" /></label>
+                <label className="wide">DEPOSIT AMOUNT (R)<input required type="number" min={MINIMUM_DEPOSIT} step="0.01" value={form.depositAmount} onChange={(e) => setForm({ ...form, depositAmount: e.target.value })} inputMode="decimal" placeholder="50.00" /></label>
                 <label className="wide">VENUE<select required value={form.store} onChange={(e) => setForm({ ...form, store: e.target.value })}><option value="">Choose the Sunbet venue</option>{campaign?.venues.map((store) => <option key={store}>{store}</option>)}</select></label>
                 <label className="consent wide"><input required type="checkbox" checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })} /> <span>I agree to the {campaign?.rulesUrl ? <a href={campaign.rulesUrl} target="_blank" rel="noreferrer">competition rules</a> : 'competition rules'} and consent to Sunbet using my details for this promotion. {campaign?.privacyUrl && <a href={campaign.privacyUrl} target="_blank" rel="noreferrer">Privacy notice</a>}</span></label>
                 {campaignError && <p className="form-error wide" role="alert">Campaign settings are unavailable. Refresh or ask the promoter for help.</p>}
@@ -308,7 +319,7 @@ export default function Home() {
           {step === 'pick' && (
             <div className="pick-panel">
               <div className="panel-heading centered"><div><p>STEP 2 OF 4</p><h2>PICK YOUR CARD</h2></div></div>
-              <p className="panel-intro">Three identical cards. Pick one and your hidden tier will be drawn at random.</p>
+              <p className="panel-intro">Pick any card to reveal the tier you qualified for with your deposit.</p>
               <div className="scratch-card-grid">
                 {[1, 2, 3].map((card) => (
                   <button className={`scratch-card-choice card-${card} ${selectedCard === card ? 'chosen' : ''}`} disabled={busy || selectedCard !== null} onClick={() => chooseCard(card)} type="button" key={card} aria-label={`Choose scratch card ${card}`}>
@@ -320,7 +331,6 @@ export default function Home() {
                 ))}
               </div>
               {error && <p className="form-error" role="alert">{error}</p>}
-              <p className="fineprint">Gold, Silver and Bronze stay hidden until you scratch. Weekend prize limits are controlled securely.</p>
             </div>
           )}
 
@@ -338,9 +348,9 @@ export default function Home() {
             <div className={`result-panel tier-${prize.tier} ${prize.isWinner ? 'winner' : 'no-win'}`}>
               <div className="burst" aria-hidden="true">✦</div>
               <p>STEP 4 OF 4 · REVEALED</p>
-              <h2>{prize.isWinner ? 'YOU SCORED!' : 'THANKS FOR PLAYING'}</h2>
-              <div className="result-prize"><b className="tier-badge">{prize.tier} tier</b><span>{prize.isWinner ? 'YOUR PRIZE' : 'YOUR RESULT'}</span><strong>{prize.name}</strong><p>{prize.description}</p></div>
-              {prize.isWinner && <div className="claim-ticket"><span>SHOW THIS TO THE PROMOTER</span><b>{prize.claimCode}</b><small>Keep this screen open until your prize is handed over.</small></div>}
+              <h2>{prize.isWinner ? 'YOU QUALIFIED!' : 'THANKS FOR PLAYING'}</h2>
+              <div className="result-prize"><b className="tier-badge">{prize.tier} tier</b><span>{prize.isWinner ? 'YOU UNLOCKED' : 'YOUR RESULT'}</span><strong>{prize.name}</strong><p>{prize.description}</p></div>
+              {prize.isWinner && <div className="claim-ticket"><span>SHOW THIS TO THE PROMOTER</span><b>{prize.claimCode}</b><small>Keep this screen open so the promoter can record your result.</small></div>}
               {!prize.isWinner && <p className="result-reference">Play reference: {prize.claimCode}</p>}
               <div className="result-actions">
                 <button className="primary-button next-customer" onClick={reset} type="button">NEXT CUSTOMER <span>→</span></button>
@@ -351,7 +361,7 @@ export default function Home() {
         </section>
       </section>
 
-      <footer>ONE PLAY PER VALID RECEIPT <span>•</span> WHILE PRIZE STOCKS LAST</footer>
+      <footer>ONE PLAY PER QUALIFYING DEPOSIT <span>•</span> R50 MINIMUM</footer>
     </main>
   );
 }

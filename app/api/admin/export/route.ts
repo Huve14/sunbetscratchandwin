@@ -13,8 +13,8 @@ export async function GET() {
     if (!dashboard) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
 
     const header = [
-      'Entry Date', 'First Name', 'Last Name', 'Mobile', 'Email', 'Store', 'Purchase Amount',
-      'Prize Tier', 'Prize', 'Claim Code', 'Status', 'Selected At', 'Revealed At', 'Claimed At',
+      'Entry Date', 'First Name', 'Last Name', 'Mobile', 'Email', 'Store', 'Deposit Amount',
+      'Deposit Tier', 'Result', 'Claim Code', 'Status', 'Selected At', 'Revealed At', 'Claimed At',
     ];
     const rows = dashboard.recentEntries.map((entry) => [
       entry.createdAt, entry.firstName, entry.lastName, entry.mobile, entry.email, entry.store,

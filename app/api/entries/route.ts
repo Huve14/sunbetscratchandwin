@@ -1,11 +1,20 @@
 import { NextResponse } from 'next/server';
 import { callScratchApi, ScratchApiError } from '@/lib/supabase-edge';
+import { MINIMUM_DEPOSIT } from '@/lib/deposit-tiers';
 
 type EntryResponse = { playId: string };
 
 export async function POST(request: Request) {
   try {
     const entry = await request.json() as Record<string, unknown>;
+    const amount = entry.depositAmount ?? entry.purchaseAmount;
+    if ((typeof amount !== 'number' && typeof amount !== 'string') || !/^\d{1,10}(\.\d{1,2})?$/.test(String(amount).trim())) {
+      return NextResponse.json({ error: 'Enter a valid deposit amount in rand.' }, { status: 400 });
+    }
+    const depositAmount = Number(amount);
+    if (depositAmount < MINIMUM_DEPOSIT) {
+      return NextResponse.json({ error: 'The minimum qualifying deposit is R50.' }, { status: 400 });
+    }
     const result = await callScratchApi<EntryResponse>({
       action: 'entry',
       firstName: entry.firstName,
@@ -13,7 +22,7 @@ export async function POST(request: Request) {
       mobile: entry.mobile,
       email: entry.email,
       store: entry.store,
-      purchaseAmount: entry.purchaseAmount,
+      purchaseAmount: depositAmount,
       consent: entry.consent,
       requestId: entry.requestId,
     });

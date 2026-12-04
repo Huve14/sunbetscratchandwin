@@ -1,6 +1,6 @@
 # Sunbet Scratch & Win
 
-A promoter-assisted kiosk with an entry form, three-card selection, touchscreen scratch reveal and Sunbet claim codes. The kiosk resets after 90 seconds. The password-protected admin page at `/admin` shows participation, venue activity, inventory and a CSV export.
+A promoter-assisted kiosk with an entry form, three-card selection, touchscreen scratch reveal and Sunbet claim codes. The kiosk resets after 90 seconds. The password-protected admin page at `/admin` shows participation, venue activity, deposit tiers and a CSV export.
 
 ## Run locally
 
@@ -18,8 +18,6 @@ Configure `SUNBET_ADMIN_PASSWORD_HASH` as the SHA-256 hex digest of a unique adm
 
 ## Campaign setup
 
-The migration installs a draft with an empty prize and venue list. Supply approved settings in a follow-up migration that replaces `sunbet_scratch.campaign()` and returns the same JSON structure. Add venue names, start and end timestamps, the qualifying purchase amount, consent version, and HTTPS URLs for the competition rules and privacy notice. Add prizes with unique codes and a tier of `gold`, `silver`, or `bronze`. Each prize has a name, description, `isWinner`, `totalQuantity` and `weekendQuantity`. Keep prize codes stable after opening.
+The campaign starts in draft. Supply approved venues, start and end timestamps, consent version, and HTTPS URLs for the competition rules and privacy notice in `sunbet_scratch.campaign()`. Set the status to `active` once these details are confirmed.
 
-Draws happen when a card is selected. A database lock serializes allocations and enforces both total and per-weekend stock. The weekend bucket is the Saturday date of the current Africa/Johannesburg week. Entry, selection, reveal and claim timestamps are recorded on the same row. Promoters verify receipts in person, as in the original kiosk. The form stores a random request ID so a retry of the same submission returns the original play.
-
-Set `inventoryFinal` to true and `status` to `active` with the approved settings in place, then run a controlled kiosk test before opening it to customers.
+The promoter verifies each customer's deposit in person. PostgreSQL assigns Bronze for R50–R150.99, Silver for R151–R999.99, and Gold from R1,000. Gold is a Money Machine entry. Every card reveals the same outcome for a given deposit. Entry, selection, reveal and claim timestamps are recorded on the same row. A retry of the same submission returns the original play.
