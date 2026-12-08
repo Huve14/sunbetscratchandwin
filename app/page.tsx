@@ -3,11 +3,7 @@
 import { FormEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { MINIMUM_DEPOSIT } from '@/lib/deposit-tiers';
-
-function venueLabel(venue: string) {
-  // Keep the existing venue key so pinned kiosks and entries stay linked.
-  return venue === 'The Glen / Southgate' ? 'Southgate Mall' : venue;
-}
+import { venueLabel } from '@/lib/venue-label';
 
 type Step = 'details' | 'pick' | 'scratch' | 'result';
 type PrizeTier = 'gold' | 'silver' | 'bronze';
