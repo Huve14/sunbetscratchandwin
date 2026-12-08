@@ -4,6 +4,11 @@ import { FormEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, u
 import Image from 'next/image';
 import { MINIMUM_DEPOSIT } from '@/lib/deposit-tiers';
 
+function venueLabel(venue: string) {
+  // Keep the existing venue key so pinned kiosks and entries stay linked.
+  return venue === 'The Glen / Southgate' ? 'Southgate Mall' : venue;
+}
+
 type Step = 'details' | 'pick' | 'scratch' | 'result';
 type PrizeTier = 'gold' | 'silver' | 'bronze';
 type Prize = { tier: PrizeTier; name: string; description: string; isWinner: boolean; claimCode: string };
@@ -343,11 +348,11 @@ export default function Home() {
                 <label><span className="field-label">EMAIL <small>(OPTIONAL)</small></span><input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} type="email" placeholder="you@example.com" autoComplete="email" /></label>
                 <label className="wide">DEPOSIT AMOUNT (R)<input required type="number" min={MINIMUM_DEPOSIT} step="0.01" value={form.depositAmount} onChange={(e) => setForm({ ...form, depositAmount: e.target.value })} inputMode="decimal" placeholder="50.00" /></label>
                 <label className="wide">VENUE
-                  {kioskVenue ? <input readOnly value={kioskVenue} /> : (
+                  {kioskVenue ? <input readOnly value={venueLabel(kioskVenue)} /> : (
                     <>
                       <select required disabled={!campaign?.open || !venueKey} value="" onChange={(e) => selectVenue(e.target.value)}>
                         <option value="">Choose the Sunbet venue</option>
-                        {campaign?.venues.map((venue) => <option key={venue}>{venue}</option>)}
+                        {campaign?.venues.map((venue) => <option key={venue} value={venue}>{venueLabel(venue)}</option>)}
                       </select>
                       {campaign?.open && <small>Choose once for this kiosk. The venue stays set until the activation ends.</small>}
                     </>
