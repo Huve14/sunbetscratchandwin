@@ -127,3 +127,34 @@
 
 .admin-sidebar { --admin-accent:var(--gold); }
 .login-brand { background:var(--navy); border-radius:12px; padding:12px; }
+
+.admin-date-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1.25rem;
+  margin: 1rem 0 1.25rem;
+  padding: .875rem 1rem;
+  color: #151515;
+  background: #fff;
+  border: 1px solid #dedede;
+  border-radius: .75rem;
+}
+.admin-date-filter small, .admin-date-filter label span {
+  display: block;
+  color: #545454;
+  font-size: .75rem;
+}
+.admin-date-presets { display: flex; gap: .35rem; flex-wrap: wrap; }
+.admin-date-presets button, .admin-date-filter input {
+  min-height: 2.65rem;
+  border: 1px solid #ccc;
+  border-radius: .5rem;
+  background: #fff;
+  color: #151515;
+  padding: .35rem .65rem;
+  font: inherit;
+}
+.admin-date-presets button { cursor: pointer; }
+.admin-date-presets button[aria-pressed="true"] { background: #151515; color: #fff; border-color: #151515; }
+.admin-date-filter :is(button, input):focus-visible { outline: 2px solid #bf0025; outline-offset: 2px; }
