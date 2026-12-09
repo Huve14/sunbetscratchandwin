@@ -36,6 +36,7 @@ function MetricCard({ label, value, detail, accent = 'dark' }: {
 }
 
 function statusLabel(entry: AdminEntry) {
+  if (entry.purchaseAmount === 0) return 'VISIT ONLY';
   if (entry.status === 'claimed') return 'CLAIMED';
   if (entry.status === 'revealed') return 'REVEALED';
   if (entry.status === 'selected') return 'SELECTED';
@@ -130,7 +131,7 @@ export default function AdminPage() {
   const filteredEntries = useMemo(() => {
     const query = search.trim().toLowerCase();
     return (data?.recentEntries || []).filter((entry) => {
-      const matchesSearch = !query || [entry.firstName, entry.lastName, entry.mobile, entry.email || '', entry.claimCode]
+      const matchesSearch = !query || [entry.firstName, entry.lastName, entry.mobile, entry.email || '', entry.claimCode || '']
         .some((value) => value.toLowerCase().includes(query));
       const matchesStore = storeFilter === 'all' || entry.store === storeFilter;
       const matchesTier = tierFilter === 'all' || entry.prizeTier === tierFilter;
@@ -300,7 +301,7 @@ export default function AdminPage() {
           <div className="section-heading"><div><p>05 / CUSTOMER REGISTER</p><h2>RECENT ENTRIES &amp; WINNERS</h2></div><span>Showing {filteredEntries.length} of {day ? data.summary.totalEntries : data.recentEntries.length} {day ? "entries on this date" : "recent entries"}</span></div>
           <div className="entry-tools"><label><span>SEARCH</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, mobile or claim code" /></label><label><span>STORE</span><select value={storeFilter} onChange={(event) => setStoreFilter(event.target.value)}><option value="all">All stores</option>{data.stores.map((store) => <option key={store.name}>{store.name}</option>)}</select></label><label><span>TIER</span><select value={tierFilter} onChange={(event) => setTierFilter(event.target.value)}><option value="all">All tiers</option><option value="gold">Gold</option><option value="silver">Silver</option><option value="bronze">Bronze</option></select></label></div>
           <article className="admin-panel table-panel entry-table-wrap">
-            <table className="entry-table"><thead><tr><th>CUSTOMER</th><th>CONTACT</th><th>STORE</th><th>DEPOSIT</th><th>RESULT</th><th>CLAIM CODE</th><th>STATUS</th><th>ENTERED</th></tr></thead><tbody>{filteredEntries.map((entry) => <tr key={entry.id}><td><b>{entry.firstName} {entry.lastName}</b></td><td><span>{entry.mobile}</span><small>{entry.email || 'No email'}</small></td><td>{entry.store}</td><td>{money.format(entry.purchaseAmount)}</td><td><span className={`entry-tier tier-${entry.prizeTier || 'pending'}`}>{entry.prizeTier || 'PENDING'}</span><small>{entry.prizeName || 'Card not selected'}</small></td><td><code>{entry.claimCode}</code></td><td><span className={`entry-status status-${entry.status}`}>{statusLabel(entry)}</span></td><td>{dateTime.format(new Date(entry.createdAt))}</td></tr>)}</tbody></table>
+            <table className="entry-table"><thead><tr><th>CUSTOMER</th><th>CONTACT</th><th>STORE</th><th>DEPOSIT</th><th>RESULT</th><th>CLAIM CODE</th><th>STATUS</th><th>ENTERED</th></tr></thead><tbody>{filteredEntries.map((entry) => <tr key={entry.id}><td><b>{entry.firstName} {entry.lastName}</b></td><td><span>{entry.mobile}</span><small>{entry.email || 'No email'}</small></td><td>{entry.store}</td><td>{money.format(entry.purchaseAmount)}</td><td><span className={`entry-tier tier-${entry.prizeTier || 'pending'}`}>{entry.prizeTier || (entry.purchaseAmount === 0 ? 'NO TIER' : 'PENDING')}</span><small>{entry.prizeName || (entry.purchaseAmount === 0 ? 'No prize' : 'Card not selected')}</small></td><td><code>{entry.claimCode || '—'}</code></td><td><span className={`entry-status status-${entry.status}`}>{statusLabel(entry)}</span></td><td>{dateTime.format(new Date(entry.createdAt))}</td></tr>)}</tbody></table>
             {!filteredEntries.length && <div className="empty-entries">No entries match the selected filters.</div>}
           </article>
           <p className="privacy-note"><span>●</span> Customer information is restricted to authorised campaign staff. Use the CSV export only for approved campaign reporting.</p>

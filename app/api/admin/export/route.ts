@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     ];
     const rows = dashboard.recentEntries.map((entry) => [
       entry.createdAt, entry.firstName, entry.lastName, entry.mobile, entry.email, entry.store,
-      entry.purchaseAmount, entry.prizeTier, entry.prizeName, entry.claimCode, entry.status,
+      entry.purchaseAmount, entry.prizeTier, entry.prizeName, entry.claimCode, entry.purchaseAmount === 0 ? 'visit_only' : entry.status,
       entry.selectedAt, entry.revealedAt, entry.claimedAt,
     ]);
     const csv = [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');

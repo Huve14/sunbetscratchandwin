@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { MINIMUM_DEPOSIT } from '@/lib/deposit-tiers';
 import { venueLabel } from '@/lib/venue-label';
 
-type Step = 'details' | 'pick' | 'scratch' | 'result';
+type Step = 'details' | 'pick' | 'scratch' | 'result' | 'recorded';
 type PrizeTier = 'gold' | 'silver' | 'bronze';
 type Prize = { tier: PrizeTier; name: string; description: string; isWinner: boolean; claimCode: string };
 
@@ -209,7 +209,7 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (step !== 'result') return;
+    if (step !== 'result' && step !== 'recorded') return;
     const timer = window.setInterval(() => setCountdown((value) => Math.max(0, value - 1)), 1000);
     const resetTimer = window.setTimeout(reset, 90_000);
     return () => {
@@ -249,6 +249,11 @@ export default function Home() {
       setError('This campaign is currently closed.');
       return;
     }
+    const amount = Number(form.depositAmount);
+    if (!form.depositAmount.trim() || (amount > 0 && amount < MINIMUM_DEPOSIT)) {
+      setError('Enter R0 for a recorded visit, or R50 or more to play.');
+      return;
+    }
     const entry = { ...form, store: kioskVenue };
     const details = JSON.stringify(entry);
     if (!entryRequest.current || entryRequest.current.details !== details) {
@@ -262,10 +267,14 @@ export default function Home() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...entry, requestId: entryRequest.current.id }),
       });
-      const data = await response.json() as { playId?: string; error?: string };
+      const data = await response.json() as { playId?: string; eligibleToPlay?: boolean; error?: string };
       if (!response.ok || !data.playId) throw new Error(data.error || 'Please check the entry and try again.');
-      setPlayId(data.playId);
-      setStep('pick');
+      if (data.eligibleToPlay === false) {
+        setStep('recorded');
+      } else {
+        setPlayId(data.playId);
+        setStep('pick');
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Please try again.');
     } finally {
@@ -327,11 +336,11 @@ export default function Home() {
           <h1>SCRATCH.<br />REVEAL.<br /><em>WIN.</em></h1>
           <p className="intro">{testMode
             ? 'Use sample details and a test deposit amount. Pick a card and scratch to check your result.'
-            : 'Deposit at least R50 and show your deposit confirmation to a promoter. Then pick a card and scratch to reveal your tier.'}</p>
-          <Progress current={step} />
+            : 'Deposit at least R50 to play. If you did not make a deposit, enter R0 to record your visit without a scratch card or prize.'}</p>
+          {step !== 'recorded' && <Progress current={step} />}
         </div>
 
-        <section className={`main-card panel-${step}`} aria-label={`Step ${currentStep}: ${step}`}>
+        <section className={`main-card panel-${step}`} aria-label={step === 'recorded' ? 'Visit recorded' : `Step ${currentStep}: ${step}`}>
           {step === 'details' && (
             <>
               <div className="panel-heading">
@@ -342,7 +351,7 @@ export default function Home() {
                 <label>LAST NAME<input required value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} placeholder="e.g. Mokoena" autoComplete="family-name" /></label>
                 <label>MOBILE NUMBER<input required value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} inputMode="tel" placeholder="082 123 4567" autoComplete="tel" /></label>
                 <label><span className="field-label">EMAIL <small>(OPTIONAL)</small></span><input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} type="email" placeholder="you@example.com" autoComplete="email" /></label>
-                <label className="wide">DEPOSIT AMOUNT (R)<input required type="number" min={MINIMUM_DEPOSIT} step="0.01" value={form.depositAmount} onChange={(e) => setForm({ ...form, depositAmount: e.target.value })} inputMode="decimal" placeholder="50.00" /></label>
+                <label className="wide">DEPOSIT AMOUNT (R)<input required type="number" min={0} step="0.01" value={form.depositAmount} onChange={(e) => setForm({ ...form, depositAmount: e.target.value })} inputMode="decimal" placeholder="0.00 or 50.00+" /><small>R0 records the visit only. R50 or more qualifies to play.</small></label>
                 <label className="wide">VENUE
                   {kioskVenue ? <input readOnly value={venueLabel(kioskVenue)} /> : (
                     <>
@@ -359,7 +368,7 @@ export default function Home() {
                 {campaignError && <p className="form-error wide" role="alert">Campaign settings are unavailable. Refresh or ask the promoter for help.</p>}
                 {!campaignError && !campaign?.open && <p className="campaign-status wide" role="status">{campaign ? 'This campaign is currently closed.' : 'Checking campaign availability…'}</p>}
                 {error && <p className="form-error wide" role="alert">{error}</p>}
-                <button className="primary-button wide" disabled={busy || !campaign?.open || !kioskVenue} type="submit">{busy ? 'SAVING YOUR ENTRY…' : 'CONTINUE TO THE CARDS'} <span>→</span></button>
+                <button className="primary-button wide" disabled={busy || !campaign?.open || !kioskVenue} type="submit">{busy ? 'SAVING YOUR ENTRY…' : form.depositAmount.trim() && Number(form.depositAmount) === 0 ? 'RECORD VISIT' : 'CONTINUE TO THE CARDS'} <span>→</span></button>
               </form>
             </>
           )}
@@ -389,6 +398,18 @@ export default function Home() {
               <ScratchSurface prize={prize} onReveal={reveal} />
               {busy && <p className="loading-copy" role="status">Revealing your result…</p>}
               {error && <><p className="form-error" role="alert">{error}</p><button className="retry-button" onClick={reveal}>TRY AGAIN</button></>}
+            </div>
+          )}
+
+          {step === 'recorded' && (
+            <div className="result-panel no-win">
+              <p role="status">VISIT RECORDED</p>
+              <h2>THANK YOU</h2>
+              <p className="panel-intro">Your R0 visit was saved. No scratch card or prize was issued.</p>
+              <div className="result-actions">
+                <button className="primary-button next-customer" onClick={reset} type="button">NEXT CUSTOMER <span>→</span></button>
+                <p className="reset-note">This kiosk resets automatically in {countdown}s.</p>
+              </div>
             </div>
           )}
 

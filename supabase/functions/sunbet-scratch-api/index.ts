@@ -170,6 +170,11 @@ Deno.serve(async (request) => {
     }
 
     if (action === 'entry') {
+      const amount = payload.purchaseAmount;
+      if ((typeof amount !== 'number' && typeof amount !== 'string') ||
+        !/^\d{1,10}(\.\d{1,2})?$/.test(String(amount).trim())) {
+        return response({ error: 'Enter R0 for a recorded visit, or R50 or more to play.' }, 400);
+      }
       const requestId = String(payload.requestId || '');
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
         return response({ error: 'Restart this entry and try again.' }, 400);
@@ -181,7 +186,7 @@ Deno.serve(async (request) => {
         p_email: String(payload.email || ''),
         p_request_id: requestId,
         p_store: String(payload.store || ''),
-        p_purchase_amount: Number(payload.purchaseAmount),
+        p_purchase_amount: Number(amount),
         p_consent: payload.consent === true,
       });
       if (error) {

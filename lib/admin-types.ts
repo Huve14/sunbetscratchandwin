@@ -59,7 +59,7 @@ export type AdminEntry = {
   purchaseAmount: number;
   prizeName: string | null;
   prizeTier: 'gold' | 'silver' | 'bronze' | null;
-  claimCode: string;
+  claimCode: string | null;
   createdAt: string;
   selectedAt: string | null;
   revealedAt: string | null;
